@@ -53,7 +53,6 @@ uniform sampler2D  sceneDepth;
 uniform vec2 screenRes;
 
 const vec3 betaRayleigh = vec3(3.8e-6, 13.5e-6, 33.1e-6)*0.9;
-//const vec3 betaRayleigh = vec3(6.55e-6, 17.3e-6, 23.1e-6)*1.0;
 const vec3 betaMie = vec3(2e-6)*1;
 const float mieG = 0.76;
 const float densityFalloff = 8000.0;
@@ -88,8 +87,8 @@ vec2 raySphere(vec3 rayOrigin, vec3 rayDir, vec3 sphereCenter, float radius) {
 }
 
 float densityAtPoint(vec3 pp , vec3 planetCenter , float planetRadius , float atmosphereRadius , float densityFalloff ) {
-	float hh = (length(pp - planetCenter) - planetRadius);// / (atmosphereRadius - planetRadius);
-	return exp(-hh/densityFalloff);// *(1 - hh);
+	float hh = (length(pp - planetCenter) - planetRadius);
+	return exp(-hh/densityFalloff);
 }
 
 float phaseRgh(float mu) {
@@ -117,11 +116,9 @@ float opticalDepth(vec3 ro,vec3 rd,float rayLength , vec3 planetCenter, float pl
 	return od;
 }
 
-vec3 totalMie = vec3(0.0);
-
 vec3 calculateLight(vec3 ro , vec3 rd , float rayLength, vec3 sunDir , vec3 planetCenter , float planetRadius , float atmosphereRadius, float densityFalloff, float mieDensityFalloff) {
 	vec3 sp = ro;
-	float ss = rayLength / (19.0); // 10 -1 ;
+	float ss = rayLength / (19.0);
 	vec3 AccVal = vec3(0.0);
 
 	float viewRayOpticalDepthR = 0.0;
@@ -129,12 +126,8 @@ vec3 calculateLight(vec3 ro , vec3 rd , float rayLength, vec3 sunDir , vec3 plan
 
 	for (int i = 0; i < 20; i++) {
 		vec2 dstSunAtm = raySphere(sp ,sunDir , planetCenter , atmosphereRadius);
-		//vec2 dstEarth = raySphere(sp, sunDir, planetCenter, planetRadius);
+
 		float sunRayLength = dstSunAtm.y - dstSunAtm.x;
-		//if (dstEarth.x >= -0.3) {
-			//sunRayLength = dstEarth.x;
-			//continue;
-		//}
 
 		float cosTheta = dot(rd, sunDir);
 		float phaseR = phaseRgh(cosTheta);
@@ -142,10 +135,8 @@ vec3 calculateLight(vec3 ro , vec3 rd , float rayLength, vec3 sunDir , vec3 plan
 		float phaseM = phaseMie(cosTheta, mieG);
 
 		float sunRayOpticalDepthR = opticalDepth(sp , sunDir , sunRayLength , planetCenter  , planetRadius , atmosphereRadius , densityFalloff);
-		//float viewRayOpticalDepth = opticalDepth(sp, -rd , i*ss , planetCenter , planetRadius , atmosphereRadius , densityFalloff);
-
+		
 		float sunRayOpticalDepthM = opticalDepth(sp, sunDir, sunRayLength, planetCenter, planetRadius, atmosphereRadius, mieDensityFalloff);
-		//float viewRayOpticalDepthM = opticalDepth(sp, -rd, i*ss, planetCenter, planetRadius, atmosphereRadius, mieDensityFalloff);
 		
 		float localDensityR = densityAtPoint(sp, planetCenter, planetRadius,  atmosphereRadius, densityFalloff);
 		float localDensityM = densityAtPoint(sp, planetCenter, planetRadius, atmosphereRadius, mieDensityFalloff);
@@ -160,14 +151,12 @@ vec3 calculateLight(vec3 ro , vec3 rd , float rayLength, vec3 sunDir , vec3 plan
 
 		vec3 scatter = (betaRayleigh*localDensityR*phaseR + betaMie*localDensityM*phaseM);
 		AccVal += scatter*transmittance*ss;
-		//totalMie += localDensityM * transmittance * ss;
 		sp += ss*rd;
 	}
 	return AccVal;
 }
 
 void main() {
-	totalMie = vec3(0.0);
 	// Normalize interpolated ray for accurate world-space distance ,
 	// works in both world / atm units
 	vec3 rd = normalize(worldRayDir);
@@ -207,33 +196,22 @@ void main() {
 			if (dstE.x > -0.5) {
 				dstThroughSphere = dstE.x - dst.x;
 				backgroundColor = vec4(0.439, 0.329, 0.243, 1.0);
-				//backgroundColor = vec4(0.5, 0.5, 0.5, 1.0);
 			}
 			else 
 			{	// through empty space
 				dstThroughSphere = dst.y - dst.x;
 			}
 		}
-		float tff = (dstThroughSphere / (2.0*atmosphereRadius));
 		// ADDED: camPos in world units
 		vec3 sp = camPos*worldToAtmUnits + rd*(dst.x );
 		vec3 total = calculateLight(sp, rd, dstThroughSphere,  sunDir, sphereCenter, planetRadius,atmosphereRadius, densityFalloff, mieDensityFalloff);
-		
-		//float cosTheta = dot(rd, sunDir);
 
-		//float phaseR = phaseRgh(cosTheta);
-
-		//float phaseM = phaseMie(cosTheta, mieG);
-
-		//vec3 atmosphereColor = (betaRayleigh * totalRgh * phaseR + betaMie*totalMie*phaseM) *atmColorStrength;
 		vec3 atmosphereColor =  total*atmColorStrength;
 
 		//switch viewTransmittance
 		float viewRayOpticalDepth = opticalDepth(sp, rd, dstThroughSphere, sphereCenter, planetRadius, atmosphereRadius, densityFalloff);
 		float mieViewRayOpticalDepth = opticalDepth(sp, rd, dstThroughSphere, sphereCenter, planetRadius, atmosphereRadius, mieDensityFalloff);
 		vec3 viewTransmittance = exp(-viewRayOpticalDepth * betaRayleigh - mieViewRayOpticalDepth * betaMie);
-		//viewTransmittance = max(viewTransmittance, 0.9);
-		//atmosphereColor = 1.0 - exp(-atmosphereColor * hdrToneMapping);
 
 		
 		vec3 sceneFinal = backgroundColor.rgb*viewTransmittance + atmosphereColor;
