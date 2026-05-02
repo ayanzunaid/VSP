@@ -220,6 +220,7 @@ void main() {
 		vec3 total = calculateLight(sp, rd, dstThroughSphere,  sunDir, sphereCenter, planetRadius,atmosphereRadius, densityFalloff, mieDensityFalloff);
 		
 		//float cosTheta = dot(rd, sunDir);
+
 		//float phaseR = phaseRgh(cosTheta);
 
 		//float phaseM = phaseMie(cosTheta, mieG);
